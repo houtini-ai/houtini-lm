@@ -166,9 +166,12 @@ test('prepareStrictSchema', () => {
 
 test('isUnsupportedSchemaFormat + schemaInstruction', () => {
   const body = { response_format: { type: 'json_schema', json_schema: { name: 'r', schema: { type: 'object' } } } };
-  assert.equal(isUnsupportedSchemaFormat('This response_format type is unavailable now', body), true);
-  assert.equal(isUnsupportedSchemaFormat('maximum context length is 4096', body), false);
-  assert.equal(isUnsupportedSchemaFormat('response_format bad', { response_format: { type: 'json_object' } }), false);
+  assert.equal(isUnsupportedSchemaFormat('This response_format type is unavailable now', body, 400), true);
+  assert.equal(isUnsupportedSchemaFormat('maximum context length is 4096', body, 400), false);
+  assert.equal(isUnsupportedSchemaFormat('response_format bad', { response_format: { type: 'json_object' } }, 400), false);
+  assert.equal(isUnsupportedSchemaFormat('structured output is unavailable', body, 501), true);
+  assert.equal(isUnsupportedSchemaFormat('response_format not implemented', body, 501), false);
+  assert.equal(isUnsupportedSchemaFormat('structured output is unavailable', body, 503), false);
   assert.match(schemaInstruction({ type: 'object' }), /JSON/);
 });
 

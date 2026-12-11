@@ -1204,15 +1204,15 @@ async function chatCompletionStreamingInner(
     // actually loaded - classically a proxy (LiteLLM router) advertising a
     // generic window (e.g. 100k) in front of a 64k model. The server states
     // its real limit in the error; parse it, resize the budget, and retry ONCE.
-    if (!res.ok && res.status === 400) {
+    if (res.status === 400 || res.status === 501) {
       const errText = await res.text().catch(() => '');
       const currentMax = Number(body.max_tokens ?? body.max_completion_tokens) || 0;
       // Two recoverable shapes: the budget overflows the context window, or it
       // exceeds the model's output cap (a plain OpenAI endpoint reports neither
       // in /v1/models). The output cap is remembered for this model, so the
       // retry only happens once per model per process.
-      const outputCap = parseOutputCapOverflow(errText);
-      const realLimit = outputCap ? null : parseContextOverflow(errText);
+      const outputCap = res.status === 400 ? parseOutputCapOverflow(errText) : null;
+      const realLimit = res.status === 400 && !outputCap ? parseContextOverflow(errText) : null;
       const corrected = outputCap
         ?? (realLimit ? correctedMaxTokens(realLimit, promptChars, messages.length) : 0);
       if (outputCap && resolvedModel) learnedOutputCaps.set(resolvedModel, outputCap);
@@ -1226,10 +1226,10 @@ async function chatCompletionStreamingInner(
         if ('max_tokens' in body) body.max_tokens = corrected;
         body.max_completion_tokens = corrected;
         res = await issueRequest();
-      } else if (isUnsupportedSchemaFormat(errText, body)) {
-        // The backend doesn't do json_schema (DeepSeek: "This response_format
-        // type is unavailable"). Retry once in plain JSON mode with the schema
-        // written into the system prompt.
+      } else if (isUnsupportedSchemaFormat(errText, body, res.status)) {
+        // Both a 400 about the response format and Ollama's specific 501 can
+        // mean json_schema is unavailable. Retry once in plain JSON mode with
+        // the schema written into the system prompt.
         const rf = body.response_format as ResponseFormat;
         const instruction = schemaInstruction(rf.json_schema!.schema);
         const msgs = body.messages as ChatMessage[];

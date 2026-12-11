@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Retry once in JSON mode when Ollama returns HTTP 501 saying structured output is unavailable for a `json_schema` request.
+
 ## [3.3.3] - 2026-09-24
 
 ### Fixed

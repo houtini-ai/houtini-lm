@@ -237,9 +237,11 @@ export function prepareStrictSchema(schema: Record<string, unknown>): { schema: 
  * JSON; json_object mode also needs the word "JSON" in the prompt, which this
  * supplies.
  */
-export function isUnsupportedSchemaFormat(errText: string, body: Record<string, unknown>): boolean {
+export function isUnsupportedSchemaFormat(errText: string, body: Record<string, unknown>, status: number): boolean {
   const rf = body.response_format as ResponseFormat | undefined;
-  return rf?.type === 'json_schema' && !!rf.json_schema?.schema && /response_format|json_schema/i.test(errText);
+  if (rf?.type !== 'json_schema' || !rf.json_schema?.schema) return false;
+  if (status === 501) return /\bstructured output is unavailable\b/i.test(errText);
+  return status === 400 && /response_format|json_schema/i.test(errText);
 }
 
 export function schemaInstruction(schema: Record<string, unknown>): string {
